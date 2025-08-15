@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Carógrafo - Alunos (demo)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <header class="topbar">
+    <h1>Carógrafo — Alunos</h1>
+
+    <div class="controls">
+      <!-- Campo para buscar alunos pelo nome ou matrícula -->
+      <input id="search" type="search" placeholder="Buscar por nome ou matrícula..." />
+      
+      <!-- Seleção da quantidade de alunos que será buscada na API -->
+      <select id="qtd">
+        <option value="12">12</option>
+        <option value="24" selected>24</option>
+        <option value="48">48</option>
+      </select>
+
+      <!-- Botão para forçar recarregar os dados -->
+      <button id="reload">Carregar</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Mensagens de status (carregando, erro, quantidade carregada, etc) -->
+    <div id="status" class="status">Pronto.</div>
+
+    <!-- Onde os cards dos alunos vão aparecer -->
+    <section id="grid" class="grid"></section>
+  </main>
+
+  <footer class="footer">
+    <small>Demo de consumo da API local: <code>http://localhost:3000/alunos</code></small>
+  </footer>
+
+  <script>
+    // Endereço base da API. Facilita mudar no futuro sem mexer no resto do código
+    const API_BASE = "http://localhost:3000";
+
+    // Pegando referências dos elementos do HTML para manipular via JS
+    const grid = document.getElementById("grid");
+    const statusEl = document.getElementById("status");
+    const searchInput = document.getElementById("search");
+    const qtdSelect = document.getElementById("qtd");
+    const reloadBtn = document.getElementById("reload");
+
+    // Vetor que vai guardar os alunos carregados da API
+    let alunos = [];
+
+    // Função para buscar alunos da API e renderizar na tela
+    async function carregar() {
+      const qtd = qtdSelect.value; // pega o valor selecionado no select
+      setStatus("Carregando..."); // mostra mensagem
+      grid.innerHTML = ""; // limpa o grid antes de colocar novos dados
+      try {
+        // Faz a requisição GET para a API
+        const res = await fetch(`${API_BASE}/alunos?qtd=${qtd}`);
+        
+        // Se a resposta não for OK, lança erro
+        if (!res.ok) throw new Error("Falha ao buscar alunos");
+
+        // Converte a resposta para objeto JS (array de alunos)
+        alunos = await res.json();
+
+        // Mostra na tela
+        render(alunos);
+
+        // Atualiza status com quantidade carregada
+        setStatus(`Carregado: ${alunos.length} alunos.`);
+      } catch (err) {
+        // Se der erro, mostra no status
+        setStatus("Erro: " + err.message);
+      }
+    }
+
+    // Atualiza o texto do elemento de status
+    function setStatus(msg) {
+      statusEl.textContent = msg;
+    }
+
+    // Recebe uma lista de alunos e monta o HTML para eles
+    function render(lista) {
+      // Se não vier lista ou ela estiver vazia, mostra mensagem
+      if (!Array.isArray(lista) || lista.length === 0) {
+        grid.innerHTML = `<div class="empty">Nenhum aluno encontrado.</div>`;
+        return;
+      }
+
+      // DocumentFragment é um "container" temporário para montar elementos antes de jogar no DOM
+      const frag = document.createDocumentFragment();
+
+      // Para cada aluno da lista, cria um card
+      lista.forEach(a => {
+        const card = document.createElement("article");
+        card.className = "card";
+
+        // Foto do aluno (ou imagem padrão se não existir)
+        const img = document.createElement("img");
+        img.className = "avatar";
+        img.alt = `Foto de ${a.nome || "Aluno"}`;
+        img.loading = "lazy"; // otimiza carregamento
+        img.src = a.foto || "https://placehold.co/160x160?text=Foto";
+
+        // Nome do aluno
+        const nome = document.createElement("h2");
+        nome.className = "nome";
+        nome.textContent = a.nome || "—";
+
+        // Turma
+        const turma = document.createElement("div");
+        turma.className = "meta";
+        turma.innerHTML = `<span class="label">Turma:</span> ${a.turma || "—"}`;
+
+        // Matrícula
+        const matricula = document.createElement("div");
+        matricula.className = "meta";
+        matricula.innerHTML = `<span class="label">Matrícula:</span> ${a.matricula || "—"}`;
+
+        // Montando o card final
+        card.appendChild(img);
+        card.appendChild(nome);
+        card.appendChild(turma);
+        card.appendChild(matricula);
+
+        // Adiciona o card ao fragment
+        frag.appendChild(card);
+      });
+
+      // Limpa o grid antes de colocar os novos cards
+      grid.innerHTML = "";
+
+      // Coloca todos os cards no grid de uma vez (melhor performance)
+      grid.appendChild(frag);
+    }
+
+    // Filtra alunos de acordo com o que foi digitado no campo de busca
+    function filtrar() {
+      const q = searchInput.value.trim().toLowerCase(); // tira espaços extras e deixa minúsculo
+      if (!q) return render(alunos); // se não tiver nada digitado, mostra todos
+
+      // Filtra por nome ou matrícula que contenham o texto digitado
+      const filtrados = alunos.filter(a =>
+        (a.nome || "").toLowerCase().includes(q) ||
+        (a.matricula || "").toLowerCase().includes(q)
+      );
+
+      // Mostra apenas os filtrados
+      render(filtrados);
+      setStatus(`Filtro: ${filtrados.length}/${alunos.length} alunos.`);
+    }
+
+    // Eventos
+    reloadBtn.addEventListener("click", carregar); // botão recarregar
+    qtdSelect.addEventListener("change", carregar); // alterar quantidade
+    searchInput.addEventListener("input", filtrar); // digitar para filtrar
+
+    // Carrega a primeira vez quando abre a página
+    carregar();
+  </script>
+</body>
+</html>
